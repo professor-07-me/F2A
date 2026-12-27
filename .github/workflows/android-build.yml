@@ -1,0 +1,71 @@
+name: Android build
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: Folder or .zip to build (empty = project/, "." = F2A itself)
+        default: ''
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    outputs:
+      src: ${{ steps.s.outputs.src }}
+      type: ${{ steps.s.outputs.type }}
+      java: ${{ steps.s.outputs.java }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 24, package-manager-cache: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.12'}
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - id: s
+        env:
+          PLATFORM: android
+          INPUT: ${{ inputs.project }}
+        run: node scripts/select.js
+  build:
+    needs: select
+    if: needs.select.outputs.src != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 24, package-manager-cache: false}
+      - uses: actions/setup-java@v5
+        with: {distribution: temurin, java-version: '${{ needs.select.outputs.java }}'}
+      - uses: subosito/flutter-action@v2
+        if: needs.select.outputs.type == 'flutter'
+        with: {channel: stable}
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - run: sudo apt-get update && sudo apt-get install -y imagemagick zip
+      - name: Build and verify
+        env:
+          SRC: ${{ needs.select.outputs.src }}
+          ANDROID_KEYSTORE_BASE64: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          ANDROID_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_ALIAS || '' }}
+          ANDROID_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_PASSWORD || '' }}
+        shell: bash
+        run: node scripts/ci-build.js android "$SRC"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: F2A-Android
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F2A-Android-logs
+          path: logs/
+          if-no-files-found: warn
+          retention-days: 7
