@@ -1,0 +1,4 @@
+const test=require('node:test'),assert=require('assert'),fs=require('fs'),os=require('os'),p=require('path');
+test('history persists across reopen',()=>{const {open}=require('../src/db'),f=p.join(fs.mkdtempSync(p.join(os.tmpdir(),'f2a-')),'a.db');let d=open(f);d.add({project:'x',root:'.',logo:'logo.png',status:'failed',error:'e',started:'now'});d.close();d=open(f);assert.equal(d.list()[0].error,'e');d.close()});
+test('environment reports present and missing tools',async()=>{const {check}=require('../src/env');assert.ok((await check('node --version')).installed);assert.equal((await check('f2a-missing --version')).installed,false)});
+test('catalog has 33 honest entries',()=>{const c=require('../src/catalog');assert.equal(c.length,33);assert.equal(c.filter(x=>x.status.startsWith('Unsupported')).length,31)});

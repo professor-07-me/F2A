@@ -1,0 +1,36 @@
+{
+  "name": "f2a",
+  "productName": "F2A",
+  "version": "0.5.0",
+  "main": "main.js",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "allowScripts": {
+    "electron@45.8.2": true
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "author": "F2A",
+  "description": "Cross-platform application builder",
+  "homepage": "https://example.com",
+  "build": {
+    "appId": "local.f2a.studio",
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer.js",
+      "index.html",
+      "src/**",
+      "assets/**"
+    ]
+  }
+}
