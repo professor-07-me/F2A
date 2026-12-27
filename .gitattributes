@@ -1,0 +1,4 @@
+# Keep LF line endings so SHA256SUMS.txt matches on every platform.
+* text=auto eol=lf
+*.png binary
+*.ico binary
