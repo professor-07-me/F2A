@@ -1,0 +1,60 @@
+name: Linux build
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: Folder or .zip to build (empty = project/, "." = F2A itself)
+        default: ''
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    outputs:
+      src: ${{ steps.s.outputs.src }}
+      type: ${{ steps.s.outputs.type }}
+      java: ${{ steps.s.outputs.java }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 24, package-manager-cache: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: '3.12'}
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - id: s
+        env:
+          PLATFORM: linux
+          INPUT: ${{ inputs.project }}
+        run: node scripts/select.js
+  build:
+    needs: select
+    if: needs.select.outputs.src != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 24, package-manager-cache: false}
+      - run: sudo apt-get update && sudo apt-get install -y imagemagick zip
+      - name: Build and verify
+        env:
+          SRC: ${{ needs.select.outputs.src }}
+        shell: bash
+        run: node scripts/ci-build.js linux "$SRC"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: F2A-Linux
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F2A-Linux-logs
+          path: logs/
+          if-no-files-found: warn
+          retention-days: 7
